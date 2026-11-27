@@ -553,7 +553,7 @@ body.select-mode .file-card .fc-checkbox { display: flex; }
 .selection-bar {
   position: fixed;
   bottom: 20px; left: 50%;
-  transform: translateX(-50%) translateY(120%);
+  transform: translateX(-50%);
   background: var(--bg-elev);
   border: 1px solid var(--border);
   border-radius: 999px;
