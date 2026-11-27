@@ -76,8 +76,8 @@
   }
   function joinPath(segs) { return segs.filter(Boolean).join('/'); }
   function fileUrl(relPath) {
-    // encodeURI but keep / for path separators
-    return FILES_BASE + encodeURI(relPath).split('/').map(encodeURIComponent).join('/');
+    // Encode each path segment exactly once (keeps / separators)
+    return FILES_BASE + relPath.split('/').map(encodeURIComponent).join('/');
   }
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -751,7 +751,11 @@
         // First row as header
         const firstRow = tbl.querySelector('tr');
         if (firstRow) {
-          firstRow.querySelectorAll('td').forEach(td => { td.tagName = 'th'; });
+          firstRow.querySelectorAll('td').forEach(td => {
+            const th = document.createElement('th');
+            th.innerHTML = td.innerHTML;
+            td.replaceWith(th);
+          });
         }
       }
     };
