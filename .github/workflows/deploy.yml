@@ -1,0 +1,46 @@
+name: Deploy to GitHub Pages
+
+# Builds and deploys the static site to GitHub Pages.
+# This workflow only fires when site assets change, not on
+# every file addition (those are handled by update-manifest.yml).
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'index.html'
+      - 'assets/**'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Pages
+        uses: actions/configure-pages@v4
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          # Upload entire repo — index.html at root, assets/, files/, manifest.json
+          path: '.'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
