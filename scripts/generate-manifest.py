@@ -31,15 +31,34 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import fnmatch
 import json
 import os
 import sys
 from pathlib import Path
 
 # Files / directories to skip when generating the manifest.
-EXCLUDE_NAMES = {'.DS_Store', 'Thumbs.db', '__MACOSX'}
+EXCLUDE_NAMES = {'.DS_Store', 'Thumbs.db', '__MACOSX', '.git', '.github'}
 # Files we never put into the manifest even if present in /files.
 EXCLUDE_FILES = {'manifest.json'}
+# Glob patterns for OS / app temp files we want to ignore:
+#   ~$*.docx  — Word lock files
+#   ~$*.xlsx  — Excel lock files
+#   ~$*.pptx  — PowerPoint lock files
+#   *.tmp     — generic temp
+#   *.swp     — vim swap
+#   *.bak     — backups
+EXCLUDE_PATTERNS = ['~$*', '*.tmp', '*.swp', '*.bak', '*~']
+
+
+def is_excluded(name: str, is_file: bool) -> bool:
+    if name in EXCLUDE_NAMES:
+        return True
+    if is_file:
+        if name in EXCLUDE_FILES:
+            return True
+        return any(fnmatch.fnmatch(name, pat) for pat in EXCLUDE_PATTERNS)
+    return False
 
 
 def build_node(path: Path, name: str) -> dict:
@@ -56,13 +75,10 @@ def build_node(path: Path, name: str) -> dict:
         except OSError:
             entries = []
         for entry in entries:
-            if entry.name in EXCLUDE_NAMES:
-                continue
-            if entry.is_file() and entry.name in EXCLUDE_FILES:
+            if is_excluded(entry.name, entry.is_file()):
                 continue
             children.append(build_node(entry, entry.name))
         total_size = sum(c.get('size', 0) for c in children)
-        # Use the newest mtime among children, fall back to own mtime
         modified = max([c.get('modified', 0) for c in children] + [int(st.st_mtime)])
         return {
             'type': 'dir',
@@ -100,7 +116,6 @@ def count_nodes(node: dict) -> tuple[int, int, int]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description='Generate manifest.json for IVPEK file browser.')
-    # Repo root is the parent of the scripts/ directory by default.
     default_repo_root = Path(__file__).resolve().parent.parent
     parser.add_argument('--root', default=str(default_repo_root / 'files'),
                         help='Path to the files directory (default: <repo>/files)')
