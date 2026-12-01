@@ -947,31 +947,57 @@
       await renderTask.promise;
       ps.renderTask = null;
 
-      // Text layer
+      // Text layer — built manually for reliability across PDF.js versions.
+      // Each text item from getTextContent() becomes a transparent <span>
+      // positioned over its rendered pixels on the canvas, so the mouse
+      // can select real text.
       if (ps.textEnabled) {
         try {
           const textContent = await page.getTextContent();
           const textLayer = document.createElement('div');
           textLayer.className = 'text-layer';
+          // CSS uses viewport-relative units, but to be safe we set explicit size
           textLayer.style.width = viewport.width + 'px';
           textLayer.style.height = viewport.height + 'px';
           pageDiv.appendChild(textLayer);
 
-          // Use the official TextLayer render
-          if (pdfjsLib.renderTextLayer) {
-            await pdfjsLib.renderTextLayer({
-              textContentSource: textContent,
-              container: textLayer,
-              viewport: viewport,
-              textDivs: [],
-            }).promise;
-          } else if (pdfjsLib.TextLayer) {
-            const tl = new pdfjsLib.TextLayer({
-              textContentSource: textContent,
-              container: textLayer,
-              viewport: viewport,
-            });
-            await tl.render();
+          // Combine page viewport transform with each item's transform.
+          // viewport.transform = [a, b, c, d, e, f] mapping PDF user space → pixels.
+          // item.transform = same matrix shape for the text run.
+          // Combined = viewport.transform ∘ item.transform.
+          const vTransform = viewport.transform;
+          for (const item of textContent.items) {
+            if (!item.str) continue;
+            // Combined transform: viewport ∘ item
+            const tx = pdfjsLib.Util.transform(vTransform, item.transform);
+            // Font height = magnitude of the Y-axis vector (c,d)
+            const fontHeight = Math.hypot(tx[2], tx[3]);
+            // Or font-ascent using the X axis (a,b) — sometimes needed
+            const fontAscent = Math.hypot(tx[0], tx[1]);
+            const fontSize = fontHeight || fontAscent || 10;
+            // Position: top-left of the text run
+            // tx[4] = x (left), tx[5] = y from bottom (PDF origin is bottom-left)
+            // CSS top is from top of page, so we subtract fontHeight to align baseline.
+            const left = tx[4];
+            const top = tx[5] - fontSize;
+            // Rotation angle: atan2(b, a) of the transform
+            const angle = Math.atan2(tx[1], tx[0]);
+
+            const span = document.createElement('span');
+            // Trim trailing spaces to avoid layout quirks
+            span.textContent = item.str;
+            span.style.left = left + 'px';
+            span.style.top = top + 'px';
+            span.style.fontSize = fontSize + 'px';
+            // Estimate width to prevent the span from being too wide
+            if (item.width) {
+              // item.width is in PDF units; scale to viewport
+              const widthPx = item.width * viewport.scale;
+              span.style.minWidth = widthPx + 'px';
+            }
+            if (angle) span.style.transform = `rotate(${angle}rad)`;
+            span.style.transformOrigin = '0 0';
+            textLayer.appendChild(span);
           }
         } catch (err) {
           // text layer is optional; canvas already rendered

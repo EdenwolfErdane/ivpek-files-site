@@ -724,19 +724,42 @@ body.select-mode .file-card .fc-checkbox { display: flex; }
   position: absolute;
   inset: 0;
   overflow: hidden;
-  opacity: 0.25;
-  mix-blend-mode: multiply;
+  /* Official PDF.js text layer opacity: low so the canvas pixels dominate
+     visually, but the invisible <span> text is selectable underneath. */
+  opacity: 1;
+  line-height: 1;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
   pointer-events: auto;
+  z-index: 2;
 }
 .pdf-page .text-layer span {
+  color: transparent;
   position: absolute;
   white-space: pre;
-  transform-origin: 0 0;
-  color: transparent;
   cursor: text;
+  transform-origin: 0% 0%;
+  font-family: sans-serif;
+  /* Default font; PDF.js text layer doesn't need to match exactly —
+     it just needs to roughly cover the same pixels as the canvas text
+     so mouse selection lines up visually. */
+  line-height: 1;
+  user-select: text;
+  -webkit-user-select: text;
 }
+/* Highlight on hover — invisible text shows where clicking would land */
+.pdf-page .text-layer span:hover {
+  background: rgba(163, 113, 247, 0.18);
+  border-radius: 2px;
+}
+/* Selection color — what the user sees while dragging */
 .pdf-page .text-layer ::selection {
-  background: rgba(160, 113, 247, 0.4);
+  background: rgba(163, 113, 247, 0.45);
+  color: transparent;
+}
+.pdf-page .text-layer ::-moz-selection {
+  background: rgba(163, 113, 247, 0.45);
   color: transparent;
 }
 .pdf-page.no-text .text-layer { display: none; }
