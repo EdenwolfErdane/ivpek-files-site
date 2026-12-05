@@ -71,8 +71,7 @@
 ├── scripts/
 │   └── generate-manifest.py  Генератор manifest.json
 └── .github/workflows/
-    ├── update-manifest.yml   Обновляет manifest при пуше в files/
-    └── deploy.yml            Деплой на GitHub Pages
+    └── site.yml   Обновляет manifest при пуше в file/ и деплоит на GitHub Pages
 ```
 
 ## Как это работает
